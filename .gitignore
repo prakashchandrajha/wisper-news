@@ -2,10 +2,38 @@ __pycache__/
 *.py[cod]
 *$py.class
 *.egg-info
-.pytest_cache
-.ipynb_checkpoints
+.pytest_cache/
+.ipynb_checkpoints/
 
+# Frontend (React / Vite)
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+frontend/.env
+frontend/.env.local
+
+# Whisper / faster-whisper model & cache downloads
+*.pt
+*.onnx
+.whisper/
+.cache/
+huggingface/
+
+# Logs & debug artifacts
+*.log
+server_debug.log
+ffmpeg_debug.log
+worker_out.log
+curl_sse.txt
+
+# Virtual environments
+venv/
+.venv/
+env/
+
+# Editor / OS
+.vscode/
+.idea/
+*.swp
 thumbs.db
 .DS_Store
-.idea
-
