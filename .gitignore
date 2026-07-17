@@ -19,12 +19,10 @@ frontend/.env.local
 .cache/
 huggingface/
 
-# Logs & debug artifacts
-*.log
-server_debug.log
-ffmpeg_debug.log
-worker_out.log
-curl_sse.txt
+# Monitor runtime artifacts
+news.db
+alerts.jsonl
+sources.yaml
 
 # Virtual environments
 venv/

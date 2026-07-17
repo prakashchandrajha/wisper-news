@@ -12,6 +12,9 @@ export default function App() {
   const [lang, setLang] = useState("");
   const [elapsed, setElapsed] = useState(0);
   const [error, setError] = useState("");
+  const [alerts, setAlerts] = useState([]);
+  const [monitorLive, setMonitorLive] = useState(false);
+  const [testMode, setTestMode] = useState(false);
 
   const jobIdRef = useRef(null);
   const esRef = useRef(null);
@@ -24,6 +27,27 @@ export default function App() {
   }, [chunks]);
 
   useEffect(() => () => stop(), []);
+
+  // Poll the same India-material alerts the agent consumes (from the monitor).
+  useEffect(() => {
+    let alive = true;
+    const tick = async () => {
+      try {
+        const r = await fetch("/api/alerts");
+        const d = await r.json();
+        if (alive && d.alerts) setAlerts(d.alerts);
+        if (alive && typeof d.test_mode !== "undefined") setTestMode(d.test_mode);
+      } catch {
+        /* backend/monitor not running yet */
+      }
+    };
+    tick();
+    const id = setInterval(tick, 4000);
+    return () => {
+      alive = false;
+      clearInterval(id);
+    };
+  }, []);
 
   useEffect(() => {
     if (status === "streaming" || status === "starting") {
@@ -206,6 +230,51 @@ export default function App() {
           ))
         )}
         <div ref={bottomRef} />
+      </section>
+
+      <section className="alerts">
+        <div className="alerts-head">
+          <h2>🚩 India-market alerts</h2>
+          <span className="badge">{alerts.length}</span>
+          <span className="muted">same feed your agent receives</span>
+          {testMode && <span className="badge test">🧪 TEST MODE</span>}
+        </div>
+        {testMode && (
+          <div className="test-note">
+            Test mode on: every chunk is alerted (relevance gate off). Remove
+            <code>test_mode: true</code> from sources.yaml for production.
+          </div>
+        )}
+        {alerts.length === 0 ? (
+          <div className="placeholder">
+            No India-material news yet. Start the monitor (`python monitor.py`) to populate this.
+          </div>
+        ) : (
+          alerts.map((a, i) => {
+            const rel = a.relevance || {};
+            return (
+              <div key={a.ts || i} className="alert-card">
+                <div className="alert-top">
+                  <span className="src">{a.source}</span>
+                  <span className={`sent sent-${rel.sentiment || "neutral"}`}>
+                    {rel.sentiment || "—"}
+                  </span>
+                  {(rel.sectors || []).map((s) => (
+                    <span key={s} className="sector">{s}</span>
+                  ))}
+                  {rel.sentiment === "test" && (
+                    <span className="badge test">TEST</span>
+                  )}
+                  <span className="ts">{a.ts}</span>
+                </div>
+                <p className="alert-text">{a.text}</p>
+                {rel.rationale && (
+                  <div className="rationale">↳ {rel.rationale}</div>
+                )}
+              </div>
+            );
+          })
+        )}
       </section>
     </div>
   );

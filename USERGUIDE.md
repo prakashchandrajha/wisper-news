@@ -1,6 +1,6 @@
-# User Guide — Whisper Live Transcribe
+# User Guide — Whisper Live News Transcribe
 
-Stream any YouTube video and see its transcription update live in your browser.
+Turn any **news YouTube video or live stream** into timestamped text, and get alerted the moment a watched topic/name is mentioned. Built to be driven **programmatically** (JSON API + CLI) as well as from a browser.
 
 This guide explains how to **clone and run the project on a fresh machine** (Windows, macOS, or Linux).
 
@@ -108,15 +108,18 @@ The transcript appears live as the video plays. Use **Copy** / **Download .txt**
 
 ---
 
-## 6. Using it as an agent tool (JSON API)
+## 6. Using it as a news tool (JSON API)
 
-The app is built to be called **programmatically**, not just from the browser. Every transcript is returned as structured **JSON with timestamps**, so an agent can parse it, search it, or react to what was said at a specific time.
+The app is built to be called **programmatically**, not just from the browser. Every
+transcript is returned as structured **JSON with timestamps**, so an agent/script can
+parse it, search it, or react to what was said at a specific time — e.g. flag a
+**breaking news** mention, a **company name**, a **policy**, or a **location**.
 
-### Option A — CLI (shell out from the agent)
+### Option A — CLI (shell out from a script/agent)
 
 ```bash
 python agent_tool.py "https://www.youtube.com/watch?v=xxxx" \
-    --model base --language hi --translate --max-seconds 300
+    --model base --language en --translate --max-seconds 600
 ```
 
 Prints a single JSON object to **stdout** and exits:
@@ -126,7 +129,7 @@ Prints a single JSON object to **stdout** and exits:
   "status": "ok",
   "url": "https://www.youtube.com/watch?v=xxxx",
   "model": "base",
-  "language": "hi",
+  "language": "en",
   "translated_to_english": true,
   "duration": 287.4,
   "text": "full transcript text ...",
@@ -139,13 +142,13 @@ Prints a single JSON object to **stdout** and exits:
 
 Flags:
 - `--model` — `tiny`/`base`/`small`/`medium`/`large`/`turbo`
-- `--language` — force a code (`hi`, `en`, …); omit for auto-detect
+- `--language` — force a code (`en`, `hi`, …); omit for auto-detect
 - `--translate` — translate the output to English
-- `--max-seconds` — stop after N seconds of audio (e.g. transcribe only the first 5 min of a live stream)
-- `--keyword` — alert term; repeatable, e.g. `--keyword buy --keyword "support level"`
+- `--max-seconds` — stop after N seconds of audio (e.g. cover only the first 10 min of a live press conference)
+- `--keyword` — news term to watch; repeatable, e.g. `--keyword "breaking" --keyword "RBI"`
 - `--webhook` — URL that receives a POST the moment a keyword is detected
 
-### Keyword alerts & webhooks (for trading agents)
+### Keyword alerts & webhooks (for news monitoring)
 
 Pass one or more keywords and an optional webhook. Whenever a transcribed chunk
 contains a keyword, the tool fires a `POST` to your webhook with the match and
@@ -153,28 +156,28 @@ timestamp, and includes all matches in the final JSON.
 
 **CLI:**
 ```bash
-python agent_tool.py "<URL>" --keyword buy --keyword "support" \
-    --webhook https://your-agent.example.com/alert
+python agent_tool.py "<URL>" --keyword breaking --keyword "RBI" \
+    --webhook https://your-monitor.example.com/alert
 ```
 
 **HTTP (blocking):**
 ```bash
 curl -s -X POST http://127.0.0.1:8000/api/transcribe -H "Content-Type: application/json" \
-  -d '{"url":"<URL>","keyword":["buy","support"],"webhook":"https://your-agent.example.com/alert"}'
+  -d '{"url":"<URL>","keyword":["breaking","RBI"],"webhook":"https://your-monitor.example.com/alert"}'
 ```
 (The `webhook` field may also be set once via the `ALERT_WEBHOOK` environment variable.)
 
 **Live SSE:** add the same `keyword`/`webhook` fields to the `/api/start` body. Each match is
 emitted as an `alert` event:
 ```json
-{"type":"alert","keywords":["buy"],"text":"...they said buy the dip...",
- "language":"hi","start":123.4,"end":143.4,
+{"type":"alert","keywords":["breaking"],"text":"...they said breaking developments...",
+ "language":"en","start":123.4,"end":143.4,
  "segments":[{"start":123.4,"end":128.0,"text":"..."}]}
 ```
 
 Alert JSON sent to the webhook:
 ```json
-{"keywords":["buy"],"text":"...","language":"hi","start":123.4,"end":143.4,"segments":[...]}
+{"keywords":["breaking"],"text":"...","language":"en","start":123.4,"end":143.4,"segments":[...]}
 ```
 
 The blocking API result also includes an `"alerts"` array with every match.
@@ -204,6 +207,66 @@ The stream ends with an `event: end` message.
 
 ### Auto device
 The server uses **CUDA automatically if a GPU is present**, otherwise `int8` CPU. No config needed.
+
+---
+
+## 8. Continuous news monitoring (24/7)
+
+For always-on monitoring of several India-market news sources, use the
+**supervisor** instead of one-off CLI/API calls.
+
+`monitor.py` loads a watchlist from YAML, keeps **every source transcribing
+24/7**, **auto-restarts** dropped streams (YouTube rate-limiting / network
+blips) with backoff, and persists **all transcripts + alerts** to SQLite
+(`news.db`) and a tail-able **`alerts.jsonl`** for your agent. One
+Whisper model is shared across all sources (GPU auto-detected).
+
+**1. Create your watchlist** (copy the template and edit the URLs):
+```bash
+cp sources.example.yaml sources.yaml
+# edit sources.yaml: replace example URLs with real LIVE stream URLs
+```
+
+```yaml
+model: base
+window: 20
+language: en
+translate: true
+keywords: [tarif, trump, war, rbi, rupee, sensex, nifty, export]
+webhook: https://your-agent.example.com/alert   # optional global webhook
+
+sources:
+  - name: "NDTV Profit"
+    url: "https://www.youtube.com/@NDTVProfit/live"   # replace with the live URL
+    keywords: [tarif, rbi, nifty, rupee, export]
+  - name: "CNBC TV18"
+    url: "https://www.youtube.com/@CNBCTV18/live"
+    keywords: [tarif, trump, war, sensex, fed]
+```
+
+**2. Run the supervisor:**
+```bash
+python monitor.py            # reads sources.yaml
+python monitor.py my_watchlist.yaml
+```
+It prints `watching: <name>` for each source and keeps them alive until Ctrl+C.
+
+**3. Consume the output:**
+- **SQLite** (`news.db`):
+  - `transcripts(source, start, end, text, language, ts)` — every chunk.
+  - `alerts(source, keywords, text, start, end, language, ts)` — every keyword hit.
+- **`alerts.jsonl`** — one JSON alert per line, **tail this from your agent**:
+  ```json
+  {"ts":"2026-...","source":"NDTV Profit","keywords":["tarif"],
+   "text":"...Trump announces tarifs on Indian exports...",
+   "language":"en","start":123.4,"end":143.4,"segments":[...]}
+  ```
+- **Webhook** (if configured): a `POST` is fired the instant a keyword is detected.
+
+> This is the "continuous" layer: it does NOT decide *India-market relevance*
+> (that's the next step — a relevance/summary filter on top of these alerts).
+
+---
 
 ## 7. Notes & troubleshooting
 

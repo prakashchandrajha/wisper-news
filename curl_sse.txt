@@ -1,0 +1,26 @@
+data: {"type": "status", "message": "loading whisper 'base'..."}
+
+: keepalive
+
+data: {"type": "status", "message": "loaded whisper 'base'"}
+
+data: {"type": "status", "message": "streaming audio; transcribing..."}
+
+: keepalive
+
+: keepalive
+
+data: {"type": "text", "text": "very chance power into dlength ay na chi67 childhood change", "language": "hi"}
+
+: keepalive
+
+: keepalive
+
+: keepalive
+
+data: {"type": "text", "text": "gaba san ne kash me bhi fn oka stock chunar bhi sabse haitiket bada chonati sadharka hitachi india chaliye Kaui Wat Ni? Vikas Ji, happy trade Cash Mai?", "language": "hi"}
+
+data: {"type": "text", "text": "? ? ? ? ? ? ? ?", "language": "hi"}
+
+data: {"type": "text", "text": "? ? ? ? ?", "language": "hi"}
+

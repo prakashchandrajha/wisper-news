@@ -1,0 +1,45 @@
+# Watchlist for the continuous India-market news monitor.
+# Replace the example URLs with the LIVE streams / channels you want to track.
+# Global settings apply to every source unless a source overrides them.
+
+# Whisper model shared by all sources (one GPU instance serves them all)
+model: base
+# seconds of audio per transcript chunk
+window: 20
+# force a language, or omit for auto-detect (en / hi / ...)
+language: en
+# translate every chunk to English
+translate: true
+# OPTIONAL: global webhook for alerts (can also be set per-source or via ALERT_WEBHOOK env)
+# webhook: https://your-agent.example.com/alert
+
+# Keywords watched across ALL sources (case-insensitive substring match).
+# Tune these for India-market relevance: geopolitics / tariffs / RBI / macros.
+keywords:
+  - tarif
+  - trump
+  - war
+  - rbi
+  - rupee
+  - sensex
+  - nifty
+  - export
+  - import
+  - gst
+  - recession
+  - fed
+
+sources:
+  - name: "NDTV Profit"
+    # EXAMPLE — replace with the channel's current LIVE stream URL
+    url: "https://www.youtube.com/@NDTVProfit/live"
+    keywords: ["tarif", "rbi", "nifty", "rupee", "export"]
+    # webhook: https://your-agent.example.com/alert
+
+  - name: "CNBC TV18"
+    url: "https://www.youtube.com/@CNBCTV18/live"
+    keywords: ["tarif", "trump", "war", "sensex", "fed"]
+
+  - name: "ET Now"
+    url: "https://www.youtube.com/@ETNow/live"
+    keywords: ["rbi", "gst", "recession", "nifty"]

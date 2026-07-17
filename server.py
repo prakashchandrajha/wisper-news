@@ -370,6 +370,50 @@ class Handler(BaseHTTPRequestHandler):
         self._send_json({"error": "not found"}, 404)
 
     def do_GET(self):
+        if self.path.startswith("/api/alerts"):
+            # Same India-material alerts the agent consumes (from news.db).
+            try:
+                import sqlite3
+                db = os.environ.get("NEWS_DB", "news.db")
+                conn = sqlite3.connect(db)
+                rows = conn.execute(
+                    "SELECT source, keywords, text, start, end, language, ts, relevance "
+                    "FROM alerts ORDER BY id DESC LIMIT 200"
+                ).fetchall()
+                conn.close()
+
+                # Test-mode flag: from sources.yaml or env (mirrors monitor.py).
+                test_mode = bool(os.environ.get("TEST_MODE"))
+                yml = os.environ.get("SOURCES_YAML", "sources.yaml")
+                if not test_mode and os.path.exists(yml):
+                    try:
+                        import yaml
+                        with open(yml, encoding="utf-8") as f:
+                            test_mode = bool(yaml.safe_load(f).get("test_mode", False))
+                    except Exception:
+                        pass
+
+                out = []
+                for r in rows:
+                    rel = None
+                    try:
+                        rel = json.loads(r[7]) if r[7] else None
+                    except Exception:
+                        pass
+                    out.append({
+                        "source": r[0],
+                        "keywords": json.loads(r[1]) if r[1] else [],
+                        "text": r[2],
+                        "start": r[3],
+                        "end": r[4],
+                        "language": r[5],
+                        "ts": r[6],
+                        "relevance": rel,
+                    })
+                return self._send_json({"count": len(out), "test_mode": test_mode, "alerts": out})
+            except Exception as e:
+                return self._send_json({"error": str(e)}, 500)
+
         if self.path.startswith("/api/stream"):
             qs = parse_qs(urlparse(self.path).query)
             job_id = (qs.get("job") or [""])[0]
